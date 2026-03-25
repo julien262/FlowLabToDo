@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To-Do List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#f5f3ee;color:#1c1c1c;min-height:100vh}
+
+.app-header{background:#fff;border-bottom:1px solid #e8e5de;padding:1.25rem 2rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.app-title{font-family:'Playfair Display',serif;font-size:1.75rem;font-weight:400;letter-spacing:-0.02em}
+.sync-pill{font-size:12px;padding:5px 12px;border-radius:20px;border:1px solid #e8e5de;background:#fafaf8;color:#888;white-space:nowrap;transition:all .2s}
+.sync-pill.saving{color:#d48b00;border-color:#f0c96b;background:#fffbf0}
+.sync-pill.saved{color:#0f7c57;border-color:#9cd6be;background:#f0faf5}
+.sync-pill.error{color:#c0392b;border-color:#f5b7b1;background:#fdf5f4}
+
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;padding:1.5rem 2rem;max-width:1400px;margin:0 auto}
+@media(max-width:900px){.board{grid-template-columns:1fr}}
+
+.column{background:#fff;border-radius:14px;border:1px solid #e8e5de;overflow:hidden;display:flex;flex-direction:column}
+.col-accent{height:4px}
+.asap .col-accent{background:#e05252}
+.important .col-accent{background:#e89b1d}
+.develop .col-accent{background:#1a9a72}
+.col-header{padding:1rem 1.25rem 0.75rem;border-bottom:1px solid #f0ede6}
+.col-title{font-family:'Playfair Display',serif;font-size:1.05rem;font-weight:400}
+.col-count{font-size:11px;color:#aaa;margin-top:2px}
+
+.task-list{flex:1;padding:0.25rem 0}
+.task-item{display:flex;align-items:flex-start;gap:9px;padding:0.55rem 1.25rem;transition:background .1s;position:relative}
+.task-item:hover{background:#faf9f6}
+.task-item.done .task-text{text-decoration:line-through;color:#bbb}
+.task-item.done .task-img-thumb{opacity:.6}
+
+.cb{width:15px;height:15px;min-width:15px;border-radius:3px;border:1.5px solid #d0cdc6;cursor:pointer;appearance:none;-webkit-appearance:none;margin-top:3px;transition:all .15s}
+.cb:checked{background-image:url("data:image/svg+xml,%3Csvg width='9' height='7' viewBox='0 0 9 7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 3.5L3.5 6L8 1' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center;background-size:9px}
+.asap .cb:checked{background-color:#e05252;border-color:#e05252}
+.important .cb:checked{background-color:#e89b1d;border-color:#e89b1d}
+.develop .cb:checked{background-color:#1a9a72;border-color:#1a9a72}
+
+.task-body{flex:1;min-width:0}
+.task-text{font-size:13.5px;line-height:1.55;word-break:break-word;outline:none;cursor:text;min-height:20px}
+.task-text:empty::before{content:attr(data-ph);color:#ccc;pointer-events:none}
+.task-img-thumb{margin-top:7px;width:100%;max-height:130px;object-fit:cover;border-radius:7px;border:1px solid #eae7e0;cursor:pointer;display:block;transition:opacity .15s}
+.task-img-thumb:hover{opacity:.88}
+
+.task-btns{display:flex;flex-direction:column;gap:3px;opacity:0;transition:opacity .1s;padding-top:1px}
+.task-item:hover .task-btns{opacity:1}
+.tbtn{width:22px;height:22px;border:none;background:none;cursor:pointer;border-radius:4px;color:#bbb;display:flex;align-items:center;justify-content:center;padding:0;transition:background .1s,color .1s}
+.tbtn:hover{background:#f0ede6;color:#555}
+.tbtn.del:hover{background:#fdecea;color:#e05252}
+
+.add-row{padding:0.6rem 1.25rem 0.9rem}
+.add-btn{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#bbb;cursor:pointer;background:none;border:1px dashed #ddd;border-radius:7px;font-family:inherit;padding:7px 12px;transition:all .15s;width:100%;justify-content:center}
+.add-btn:hover{color:#555;border-color:#bbb;background:#faf9f6}
+
+input[type=file]{display:none}
+
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:999;padding:1rem}
+.lightbox img{max-width:90vw;max-height:88vh;border-radius:10px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.lb-close{position:absolute;top:16px;right:16px;width:36px;height:36px;background:rgba(255,255,255,.15);border:none;border-radius:50%;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;line-height:1}
+.lb-close:hover{background:rgba(255,255,255,.3)}
+
+.empty-hint{text-align:center;padding:1.5rem 1rem;color:#ccc;font-size:12.5px;font-style:italic}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <div class="app-title">To-Do List</div>
+    <div style="font-size:12px;color:#aaa;margin-top:3px" id="sync-time">Chargement...</div>
+  </div>
+  <div class="sync-pill" id="sync-pill">⏳ Chargement</div>
+</div>
+
+<div class="board" id="board"></div>
+
+<input type="file" id="img-file" accept="image/*">
+
+<div class="lightbox" id="lightbox" style="display:none">
+  <button class="lb-close" id="lb-close">✕</button>
+  <img id="lb-img" src="" alt="">
+</div>
+
+<script>
+const KEY = 'todo-board-v3';
+const IMGPFX = 'todo-img-v3-';
+const SECTIONS = [
+  {id:'asap',   label:'ASAP',          cls:'asap'},
+  {id:'important',label:'Important',   cls:'important'},
+  {id:'develop',label:'À développer',  cls:'develop'}
+];
+
+let state = {sections:{asap:[],important:[],develop:[]}};
+let saveTimer = null;
+let lastSaved = '';
+let uploadFor = null;
+
+const uid = ()=> Math.random().toString(36).slice(2,9)+Date.now().toString(36);
+const esc = t=> (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function pill(msg,cls){
+  const el=document.getElementById('sync-pill');
+  el.textContent=msg; el.className='sync-pill '+(cls||'');
+}
+function timeStr(){
+  return new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+async function load(){
+  pill('⏳ Chargement','');
+  try{
+    const r=await window.storage.get(KEY,true);
+    if(r&&r.value) state=JSON.parse(r.value);
+    lastSaved=JSON.stringify(state);
+  }catch(e){}
+  renderAll();
+  pill('✓ Synchronisé','saved');
+  document.getElementById('sync-time').textContent='Sync: '+timeStr();
+}
+
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(doSave,700);
+  pill('● En attente','saving');
+}
+
+async function doSave(){
+  pill('↑ Sauvegarde','saving');
+  try{
+    const s=JSON.stringify(state);
+    await window.storage.set(KEY,s,true);
+    lastSaved=s;
+    pill('✓ Sauvegardé','saved');
+    document.getElementById('sync-time').textContent='Sync: '+timeStr();
+  }catch(e){pill('✕ Erreur','error');}
+}
+
+async function poll(){
+  try{
+    const r=await window.storage.get(KEY,true);
+    if(r&&r.value&&r.value!==lastSaved){
+      const focused=document.activeElement&&document.activeElement.isContentEditable;
+      if(!focused){
+        lastSaved=r.value;
+        state=JSON.parse(r.value);
+        renderAll();
+        pill('↓ Mis à jour','saved');
+        document.getElementById('sync-time').textContent='Sync: '+timeStr();
+      }
+    }
+  }catch(e){}
+}
+
+function renderAll(){
+  const board=document.getElementById('board');
+  board.innerHTML='';
+  SECTIONS.forEach(sec=>{
+    const tasks=state.sections[sec.id]||[];
+    const done=tasks.filter(t=>t.done).length;
+    const col=document.createElement('div');
+    col.className='column '+sec.cls;
+    col.id='col-'+sec.id;
+    col.innerHTML=`
+      <div class="col-accent"></div>
+      <div class="col-header">
+        <div class="col-title">${sec.label}</div>
+        <div class="col-count" id="cnt-${sec.id}">${tasks.length} tâche${tasks.length!==1?'s':''} · ${done} terminée${done!==1?'s':''}</div>
+      </div>
+      <div class="task-list" id="list-${sec.id}"></div>
+      <div class="add-row">
+        <button class="add-btn" onclick="addTask('${sec.id}')">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v11M1 6.5h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Ajouter une tâche
+        </button>
+      </div>`;
+    board.appendChild(col);
+    if(tasks.length===0){
+      const hint=document.createElement('div');
+      hint.className='empty-hint';
+      hint.textContent='Aucune tâche pour l\'instant';
+      document.getElementById('list-'+sec.id).appendChild(hint);
+    } else {
+      tasks.forEach(t=>appendTask(sec.id,t,false));
+    }
+  });
+}
+
+function appendTask(secId,task,focus){
+  const list=document.getElementById('list-'+secId);
+  const hint=list.querySelector('.empty-hint');
+  if(hint) hint.remove();
+
+  const div=document.createElement('div');
+  div.className='task-item'+(task.done?' done':'');
+  div.id='ti-'+task.id;
+  div.innerHTML=`
+    <input type="checkbox" class="cb" ${task.done?'checked':''} onchange="toggleDone('${secId}','${task.id}',this.checked)">
+    <div class="task-body">
+      <div class="task-text" contenteditable="true" spellcheck="false"
+        data-ph="Nouvelle tâche..."
+        onblur="saveText('${secId}','${task.id}',this)"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"
+      >${esc(task.text||'')}</div>
+      ${task.hasImage?`<img class="task-img-thumb" id="timg-${task.id}" src="" alt="Image" onclick="openLb('${task.id}')">`:'' }
+    </div>
+    <div class="task-btns">
+      <button class="tbtn" title="Ajouter / changer image" onclick="triggerUpload('${secId}','${task.id}')">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x=".75" y="1.75" width="11.5" height="9.5" rx="2" stroke="currentColor" stroke-width="1.2"/><circle cx="4.25" cy="5.25" r=".9" stroke="currentColor" stroke-width="1.1"/><path d=".75 11.25l2.7-3 1.8 2 1.8-2 3.2 3" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="tbtn del" title="Supprimer" onclick="delTask('${secId}','${task.id}')">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 3.5h10M4.5 3.5V2.5h4V3.5M5 6.5v3M8 6.5v3M2.5 3.5l.6 7a1 1 0 001 .9h4.8a1 1 0 001-.9l.6-7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>`;
+  list.appendChild(div);
+  if(task.hasImage) loadImg(task.id);
+  if(focus) div.querySelector('.task-text').focus();
+}
+
+async function loadImg(id){
+  try{
+    const r=await window.storage.get(IMGPFX+id,true);
+    if(r&&r.value){
+      const el=document.getElementById('timg-'+id);
+      if(el) el.src=r.value;
+    }
+  }catch(e){}
+}
+
+function updateCount(secId){
+  const tasks=state.sections[secId]||[];
+  const done=tasks.filter(t=>t.done).length;
+  const el=document.getElementById('cnt-'+secId);
+  if(el) el.textContent=tasks.length+' tâche'+(tasks.length!==1?'s':'')+' · '+done+' terminée'+(done!==1?'s':'');
+}
+
+window.addTask=function(secId){
+  const t={id:uid(),text:'',done:false,hasImage:false};
+  state.sections[secId].push(t);
+  appendTask(secId,t,true);
+  updateCount(secId);
+  scheduleSave();
+};
+
+window.toggleDone=function(secId,id,val){
+  const t=state.sections[secId].find(x=>x.id===id);
+  if(t){t.done=val;}
+  const el=document.getElementById('ti-'+id);
+  if(el) el.className='task-item'+(val?' done':'');
+  updateCount(secId);
+  scheduleSave();
+};
+
+window.saveText=function(secId,id,el){
+  const txt=el.innerText.trim();
+  const t=state.sections[secId].find(x=>x.id===id);
+  if(t&&t.text!==txt){t.text=txt;scheduleSave();}
+};
+
+window.delTask=function(secId,id){
+  state.sections[secId]=state.sections[secId].filter(x=>x.id!==id);
+  const el=document.getElementById('ti-'+id);
+  if(el) el.remove();
+  const list=document.getElementById('list-'+secId);
+  if(list&&list.children.length===0){
+    const hint=document.createElement('div');
+    hint.className='empty-hint';
+    hint.textContent="Aucune tâche pour l'instant";
+    list.appendChild(hint);
+  }
+  updateCount(secId);
+  try{window.storage.delete(IMGPFX+id,true);}catch(e){}
+  scheduleSave();
+};
+
+window.triggerUpload=function(secId,id){
+  uploadFor={secId,id};
+  document.getElementById('img-file').click();
+};
+
+document.getElementById('img-file').addEventListener('change',function(e){
+  const file=e.target.files[0];
+  if(!file||!uploadFor) return;
+  const {secId,id}=uploadFor;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const image=new Image();
+    image.onload=async function(){
+      const canvas=document.createElement('canvas');
+      const MAX=900; let w=image.width,h=image.height;
+      if(w>MAX||h>MAX){
+        if(w>h){h=Math.round(h*MAX/w);w=MAX;}
+        else{w=Math.round(w*MAX/h);h=MAX;}
+      }
+      canvas.width=w;canvas.height=h;
+      canvas.getContext('2d').drawImage(image,0,0,w,h);
+      const dataUrl=canvas.toDataURL('image/jpeg',.82);
+      try{
+        await window.storage.set(IMGPFX+id,dataUrl,true);
+      }catch(err){alert('Image trop volumineuse.');return;}
+      const t=state.sections[secId].find(x=>x.id===id);
+      if(t) t.hasImage=true;
+      // Update UI
+      let imgEl=document.getElementById('timg-'+id);
+      if(imgEl){imgEl.src=dataUrl;}
+      else{
+        const body=document.querySelector('#ti-'+id+' .task-body');
+        if(body){
+          imgEl=document.createElement('img');
+          imgEl.className='task-img-thumb';
+          imgEl.id='timg-'+id;
+          imgEl.alt='Image';
+          imgEl.src=dataUrl;
+          imgEl.onclick=()=>openLb(id);
+          body.appendChild(imgEl);
+        }
+      }
+      scheduleSave();
+    };
+    image.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+});
+
+window.openLb=function(id){
+  const el=document.getElementById('timg-'+id);
+  if(!el||!el.src) return;
+  document.getElementById('lb-img').src=el.src;
+  document.getElementById('lightbox').style.display='flex';
+};
+document.getElementById('lb-close').onclick=()=>{document.getElementById('lightbox').style.display='none';};
+document.getElementById('lightbox').onclick=function(e){if(e.target===this) this.style.display='none';};
+document.addEventListener('keydown',e=>{if(e.key==='Escape') document.getElementById('lightbox').style.display='none';});
+
+load().then(()=>setInterval(poll,4500));
+</script>
+</body>
+</html>
